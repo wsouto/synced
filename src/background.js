@@ -1,13 +1,8 @@
+importScripts('sessions.js');
+
 async function updateBadge() {
   const devices = await chrome.sessions.getDevices();
-  const count = devices.reduce(
-    (total, device) => total + (device.sessions ?? []).reduce((deviceTotal, session) => {
-      const tabs = session.window?.tabs ?? (session.tab ? [session.tab] : []);
-      return deviceTotal + tabs.filter((tab) => tab.sessionId).length;
-    }, 0),
-    0,
-  );
-  await chrome.action.setBadgeText({ text: count > 99 ? '99+' : count ? String(count) : '' });
+  await chrome.action.setBadgeText({ text: badgeText(countDeviceTabs(devices)) });
   await chrome.action.setBadgeBackgroundColor({ color: '#85aef0' });
 }
 
