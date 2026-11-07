@@ -1,6 +1,7 @@
 // Run: node test/popup.test.js
 const assert = require('node:assert/strict');
-const { collectSessions, deviceHasTabs, restoreTargets, countDeviceTabs, badgeText } = require('../src/popup.js');
+const { collectSessions, deviceHasTabs, countDeviceTabs, badgeText } = require('../src/sessions.js');
+const { restoreTargets } = require('../src/popup.js');
 
 let failures = 0;
 function check(name, fn) {

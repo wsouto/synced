@@ -1,61 +1,7 @@
 // Synced Tabs — toolbar popup listing the open tabs of other synced devices.
 // Data source: chrome.sessions.getDevices(). The `tabs` permission in the
-// manifest grants access to sensitive tab fields such as url/title; if the
-// API still omits them, entries remain restorable by session id via
-// chrome.sessions.restore().
-
-// --- pure helpers (unit-tested in test/popup.test.js) ---
-
-function collectSessions(device) {
-  const out = [];
-  for (const session of device.sessions ?? []) {
-    if (session.window) {
-      const tabs = (session.window.tabs ?? []).filter((tab) => tab.sessionId);
-      out.push({
-        windowId: session.window.sessionId ?? null,
-        tabIds: tabs.map((tab) => tab.sessionId),
-        tabs: tabs.map(displayTab),
-      });
-    } else if (session.tab && session.tab.sessionId) {
-      out.push({
-        windowId: null,
-        tabIds: [session.tab.sessionId],
-        tabs: [displayTab(session.tab)],
-      });
-    }
-  }
-  return out;
-}
-
-// Brave's API today serializes foreign session tabs without url/title (its
-// own "Your Devices" view still shows them). Other Chromium builds — or a
-// fixed Brave — populate both. Carry what exists, null otherwise.
-function displayTab(tab) {
-  return {
-    sessionId: tab.sessionId,
-    title: tab.title || null,
-    url: tab.url || null,
-    ...(tab.favIconUrl ? { favIconUrl: tab.favIconUrl } : {}),
-  };
-}
-
-function deviceHasTabs(device) {
-  return collectSessions(device).some((session) => session.tabIds.length > 0);
-}
-
-function countDeviceTabs(devices) {
-  return devices.reduce(
-    (count, device) => count + collectSessions(device).reduce(
-      (total, session) => total + session.tabIds.length,
-      0,
-    ),
-    0,
-  );
-}
-
-function badgeText(count) {
-  return count > 99 ? '99+' : count ? String(count) : '';
-}
+// manifest grants access to sensitive tab fields such as url/title. Session
+// helpers live in sessions.js, loaded first by popup.html.
 
 // --- popup UI ---
 
@@ -213,5 +159,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', main);
 }
 if (typeof module !== 'undefined') {
-  module.exports = { collectSessions, deviceHasTabs, restoreTargets, countDeviceTabs, badgeText };
+  module.exports = { restoreTargets };
 }

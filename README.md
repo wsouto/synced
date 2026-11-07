@@ -12,4 +12,5 @@ Brave browser extension to facilitate the access to synced devices open tabs.
 
 ```bash
 node test/popup.test.js
+node test/background.test.js
 ```
