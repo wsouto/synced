@@ -2,7 +2,7 @@
 
 ## Git Workflow
 
-This project follows [Git Workflow](./docs/git-workflow.md)
+Follow the global `git-workflow` skill.
 
 ## Project Description
 
