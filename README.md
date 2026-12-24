@@ -14,3 +14,5 @@ Brave browser extension to facilitate the access to synced devices open tabs.
 node test/popup.test.js
 node test/background.test.js
 ```
+
+Open `test/popup.html` in Brave Origin. The title should read `PASS: popup checks`. The page uses simulated devices and restore failures, not your sync chain.

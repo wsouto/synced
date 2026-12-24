@@ -6,15 +6,14 @@ function collectSessions(device) {
   for (const session of device.sessions ?? []) {
     if (session.window) {
       const tabs = (session.window.tabs ?? []).filter((tab) => tab.sessionId);
+      if (!tabs.length) continue;
       out.push({
         windowId: session.window.sessionId ?? null,
-        tabIds: tabs.map((tab) => tab.sessionId),
         tabs: tabs.map(displayTab),
       });
     } else if (session.tab && session.tab.sessionId) {
       out.push({
         windowId: null,
-        tabIds: [session.tab.sessionId],
         tabs: [displayTab(session.tab)],
       });
     }
@@ -29,22 +28,19 @@ function displayTab(tab) {
     sessionId: tab.sessionId,
     title: tab.title || null,
     url: tab.url || null,
-    ...(tab.favIconUrl ? { favIconUrl: tab.favIconUrl } : {}),
   };
 }
 
-function deviceHasTabs(device) {
-  return collectSessions(device).some((session) => session.tabIds.length > 0);
-}
-
 function countDeviceTabs(devices) {
-  return devices.reduce(
-    (count, device) => count + collectSessions(device).reduce(
-      (total, session) => total + session.tabIds.length,
-      0,
-    ),
-    0,
-  );
+  let count = 0;
+  for (const device of devices) {
+    for (const session of device.sessions ?? []) {
+      if (session.window) {
+        for (const tab of session.window.tabs ?? []) if (tab.sessionId) count++;
+      } else if (session.tab?.sessionId) count++;
+    }
+  }
+  return count;
 }
 
 function badgeText(count) {
@@ -52,5 +48,5 @@ function badgeText(count) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { collectSessions, deviceHasTabs, countDeviceTabs, badgeText };
+  module.exports = { collectSessions, countDeviceTabs, badgeText };
 }

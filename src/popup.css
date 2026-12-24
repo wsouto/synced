@@ -9,6 +9,8 @@ body {
 .devices { max-height: 560px; overflow-y: auto; }
 
 .empty { margin: 0; padding: 16px; color: gray; }
+.empty button { display: block; margin-top: 10px; }
+[role="alert"]:not(:empty) { display: block; padding: 6px 12px; color: light-dark(#a02020, #ffabab); }
 
 .device { padding: 4px 0; }
 .device + .device { border-top: 1px solid rgba(128, 128, 128, 0.25); }

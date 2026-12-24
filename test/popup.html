@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Running popup checks</title>
+<link rel="stylesheet" href="../src/popup.css">
+<div id="restore-error" role="alert"></div>
+<main id="devices" class="devices"></main>
+<script>
+  const laptop = { deviceName: 'Laptop', sessions: [{ tab: { sessionId: 'a' } }] };
+  const phone = { deviceName: 'Phone', sessions: [{ tab: {
+    sessionId: 'b', title: 'Example', url: 'https://example.org/', favIconUrl: 'https://example.org/remote.ico',
+  } }] };
+  let synced = [laptop];
+  const counts = [];
+  chrome.sessions = {
+    getDevices: async () => synced,
+    restore: async () => { throw new Error('Session expired'); },
+  };
+  chrome.runtime = {
+    getURL: path => new URL('..' + path, location.href).href,
+    sendMessage: async message => {
+      if (message.type === 'restoreAll') return 'Could not restore 1 of 1 synced sessions.';
+      counts.push(message.count);
+      throw new Error('Badge unavailable');
+    },
+  };
+  let now = 0;
+  let poll;
+  Date.now = () => now;
+  window.setTimeout = (callback, delay) => {
+    poll = () => { now += delay; callback(); };
+  };
+</script>
+<script src="../src/sessions.js"></script>
+<script src="../src/popup.js"></script>
+<script>
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+  async function tick() {
+    const next = poll;
+    poll = null;
+    next();
+    await Promise.resolve();
+  }
+  async function run() {
+    const root = document.getElementById('devices');
+    const first = root.querySelector('.tab');
+    check(first?.textContent === 'Tab 1', 'Badge failure hid the list');
+    first.click();
+    await tick();
+    check(root.textContent.includes('Session expired'), 'Missing restore error without a URL');
+    check(first === root.querySelector('.tab'), 'Unchanged tab was replaced');
+    synced = [laptop, phone];
+    await tick();
+    check(root.querySelectorAll('.device').length === 2, 'Late device missing');
+    check(counts.join() === '1,2', 'Incorrect badge counts');
+    const icon = new URL(root.querySelector('img').src);
+    check(icon.protocol === 'file:' && icon.pathname.endsWith('/_favicon/') &&
+      icon.searchParams.get('pageUrl') === 'https://example.org/', 'Remote favicon used');
+    synced = [];
+    for (let i = 0; i < 8; i++) await tick();
+    check(!poll && root.textContent.includes('brave://settings/braveSync'), 'Missing sync guidance after 30s');
+    synced = [laptop, phone];
+    root.querySelector('button').click();
+    await Promise.resolve();
+    check(root.querySelectorAll('.tab').length === 2, 'Manual refresh failed');
+    root.querySelector('.open-all').click();
+    await Promise.resolve();
+    check(document.getElementById('restore-error').textContent.includes('1 of 1'), 'Bulk failure hidden');
+    document.title = 'PASS: popup checks';
+  }
+  window.addEventListener('load', () => run().catch(error => { document.title = `FAIL: ${error.message}`; }));
+</script>

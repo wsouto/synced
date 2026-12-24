@@ -5,31 +5,14 @@
 
 // --- popup UI ---
 
-const EMPTY_MESSAGE =
-  'No synced device tabs right now. Tabs open on your other devices ' +
-  '(via browser sync) will appear here — this list keeps refreshing ' +
-  'automatically for a while.';
-
-function renderDevices(devices, root) {
-  root.replaceChildren();
-  // Devices with no open tabs are hidden: nothing actionable on them.
-  const withTabs = devices.filter(deviceHasTabs);
-  if (withTabs.length === 0) {
-    root.append(emptyParagraph(EMPTY_MESSAGE));
-    return;
-  }
-  for (const device of withTabs) root.append(renderDevice(device));
-}
-
-function renderDevice(device) {
-  const sessions = collectSessions(device);
+function renderDevice({ deviceName, sessions }) {
   const section = document.createElement('section');
   section.className = 'device';
 
   const header = document.createElement('header');
   const name = document.createElement('span');
   name.className = 'device-name';
-  name.textContent = device.deviceName;
+  name.textContent = deviceName;
   const openAll = document.createElement('button');
   openAll.className = 'open-all';
   openAll.type = 'button';
@@ -63,14 +46,10 @@ function renderTabRow(tab, index) {
     icon.alt = '';
     icon.width = 16;
     icon.height = 16;
-    if (tab.favIconUrl) {
-      icon.src = tab.favIconUrl;
-    } else {
-      const iconUrl = new URL(chrome.runtime.getURL('/_favicon/'));
-      iconUrl.searchParams.set('pageUrl', tab.url);
-      iconUrl.searchParams.set('size', '16');
-      icon.src = iconUrl.href;
-    }
+    const iconUrl = new URL(chrome.runtime.getURL('/_favicon/'));
+    iconUrl.searchParams.set('pageUrl', tab.url);
+    iconUrl.searchParams.set('size', '16');
+    icon.src = iconUrl.href;
     icon.addEventListener('error', () => icon.remove(), { once: true });
     button.append(icon);
   }
@@ -87,16 +66,18 @@ function renderTabRow(tab, index) {
     content.append(url);
   }
   button.append(content);
-  button.addEventListener('click', () => restoreTab(tab.sessionId, button));
-  li.append(button);
-  return li;
-}
-
-function restoreTab(tabId, row) {
-  chrome.sessions.restore(tabId, () => {
-    const error = chrome.runtime.lastError?.message;
-    if (error) showRowError(row, error);
+  const error = document.createElement('span');
+  error.setAttribute('role', 'alert');
+  button.addEventListener('click', async () => {
+    error.textContent = '';
+    try {
+      await chrome.sessions.restore(tab.sessionId);
+    } catch (err) {
+      error.textContent = `Could not restore: ${err.message}`;
+    }
   });
+  li.append(button, error);
+  return li;
 }
 
 // Which session ids "Open all" should restore: a window session covers all
@@ -105,26 +86,21 @@ function restoreTargets(sessions) {
   const targets = [];
   for (const session of sessions) {
     if (session.windowId) targets.push(session.windowId);
-    else targets.push(...session.tabIds);
+    else for (const tab of session.tabs) targets.push(tab.sessionId);
   }
   return targets;
 }
 
-function restoreDeviceSessions(sessions) {
-  // Fire all restores in one tick: opening the first window shifts focus and
-  // closes the popup, which would kill any restore still queued in JS.
-  Promise.all(restoreTargets(sessions).map(quietRestore));
-}
-
-function quietRestore(sessionId) {
-  return new Promise((resolve) => {
-    chrome.sessions.restore(sessionId, () => resolve(chrome.runtime.lastError));
-  });
-}
-
-function showRowError(row, message) {
-  const url = row.querySelector('.tab-url');
-  if (url) url.textContent = `Could not restore: ${message}`;
+async function restoreDeviceSessions(sessions) {
+  const error = document.getElementById('restore-error');
+  error.textContent = '';
+  try {
+    error.textContent = await chrome.runtime.sendMessage({
+      type: 'restoreAll', ids: restoreTargets(sessions),
+    });
+  } catch (err) {
+    error.textContent = `Could not restore sessions: ${err.message}`;
+  }
 }
 
 function emptyParagraph(text) {
@@ -134,25 +110,50 @@ function emptyParagraph(text) {
   return p;
 }
 
+function showRetry(root, message) {
+  const paragraph = emptyParagraph(message);
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Refresh';
+  retry.addEventListener('click', main, { once: true });
+  paragraph.append(retry);
+  root.replaceChildren(paragraph);
+}
+
 async function main() {
   const root = document.getElementById('devices');
-  try {
-    let devices = await chrome.sessions.getDevices();
-    await chrome.runtime.sendMessage({ type: 'updateBadge' });
-    renderDevices(devices, root);
-    // Refresh in the background for a while: sync data can lag browser
-    // startup, and getDevices() returns whatever is synced at call time.
-    const deadline = Date.now() + 30000;
-    while (!devices.some(deviceHasTabs) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+  const deadline = Date.now() + 30000;
+  let previous;
+  let count = 0;
+  do {
+    let devices;
+    try {
       devices = await chrome.sessions.getDevices();
-      await chrome.runtime.sendMessage({ type: 'updateBadge' });
-      renderDevices(devices, root);
+    } catch (err) {
+      if (!count) showRetry(root, `Could not read synced sessions: ${err.message}`);
+      else console.error(err);
+      return;
     }
-  } catch (err) {
-    root.replaceChildren();
-    root.append(emptyParagraph(`Could not read synced sessions: ${err.message}`));
-  }
+    count = 0;
+    const visible = [];
+    for (const device of devices) {
+      const sessions = collectSessions(device);
+      if (!sessions.length) continue;
+      for (const session of sessions) count += session.tabs.length;
+      visible.push({ deviceName: device.deviceName, sessions });
+    }
+    // Keep focus, scroll position and restore errors when nothing changed.
+    const snapshot = JSON.stringify(visible);
+    if (snapshot !== previous) {
+      root.replaceChildren(...visible.map(renderDevice));
+      if (!count) root.append(emptyParagraph('No synced tabs yet. Checking for up to 30 seconds…'));
+      chrome.runtime.sendMessage({ type: 'updateBadge', count }).catch(console.error);
+      previous = snapshot;
+    }
+    if (Date.now() >= deadline) break;
+    await new Promise(resolve => setTimeout(resolve, 3000));
+  } while (true);
+  if (!count) showRetry(root, 'No synced tabs found. Check that Open Tabs is enabled on both devices at brave://settings/braveSync.');
 }
 
 if (typeof document !== 'undefined') {

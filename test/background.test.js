@@ -16,9 +16,20 @@ function event() {
 
 // Loads the real service worker against a fake chrome API.
 function loadBackground(devices) {
-  const state = { devices, badge: undefined };
+  const state = { devices, reads: 0, restored: [], notifications: [] };
   const chrome = {
-    sessions: { getDevices: async () => state.devices },
+    alarms: {
+      create: async (name, options) => { state.alarm = { name, ...options }; },
+      onAlarm: event(),
+    },
+    notifications: { create: async options => state.notifications.push(options.message) },
+    sessions: {
+      getDevices: async () => { state.reads++; return state.devices; },
+      restore: async id => {
+        state.restored.push(id);
+        if (id === 'expired') throw new Error('Session expired');
+      },
+    },
     action: {
       setBadgeText: async ({ text }) => { state.badge = text; },
       setBadgeBackgroundColor: async () => {},
@@ -33,7 +44,6 @@ function loadBackground(devices) {
   return { chrome, state };
 }
 
-const settle = () => new Promise((resolve) => setImmediate(resolve));
 const oneTab = [{ sessions: [{ tab: { sessionId: 't1' } }] }];
 
 const tests = {
@@ -47,11 +57,31 @@ const tests = {
     await chrome.runtime.onInstalled.fire();
     assert.equal(state.badge, '1');
   },
-  'popup message still refreshes the badge': async () => {
+  'alarm clears a stale count without opening the popup': async () => {
     const { chrome, state } = loadBackground(oneTab);
-    await chrome.runtime.onMessage.fire({ type: 'updateBadge' });
-    await settle();
-    assert.equal(state.badge, '1');
+    await chrome.runtime.onStartup.fire();
+    assert.equal(state.alarm.periodInMinutes, 5);
+    state.devices = [];
+    await chrome.alarms.onAlarm.fire(state.alarm);
+    assert.equal(state.badge, '');
+  },
+  'popup counts update the badge without another session read': async () => {
+    const { chrome, state } = loadBackground([]);
+    await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 7 });
+    assert.equal(state.badge, '7');
+    assert.equal(state.reads, 0);
+  },
+  'bulk restore attempts every target and reports only failures': async () => {
+    const { chrome, state } = loadBackground([]);
+    const restore = ids => new Promise(resolve => {
+      chrome.runtime.onMessage.fire({ type: 'restoreAll', ids }, {}, resolve);
+    });
+    assert.equal(await restore(['w1']), '');
+    assert.deepEqual(state.notifications, []);
+    const message = await restore(['expired', 'w2']);
+    assert.deepEqual(state.restored, ['w1', 'expired', 'w2']);
+    assert.match(message, /1 of 2/);
+    assert.deepEqual(state.notifications, [message]);
   },
 };
 
