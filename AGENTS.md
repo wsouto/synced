@@ -1,14 +1,7 @@
-# Synced Project
+# Synced Tabs
 
-## Git Workflow
+Target Brave Origin on Linux. `src/` is the complete unpacked Manifest V3 extension; it runs without a build. Use a temporary Brave profile for tests. `~/.config/BraveSoftware/Brave-Origin` is the user's live profile.
 
-Follow the global `git-workflow` skill.
-
-## Project Description
-
-Browser extension to facilitate the access to the synced devices open tabs.
-
-## Notes
-
-This extension is for Brave only, specifically Brave Origin for now.
-The Brave Origin directory is at `~/.config/BraveSoftware/Brave-Origin`
+- For extension changes, debugging, or review, use [browser-extension-builder](.agents/skills/browser-extension-builder/SKILL.md).
+- For commit messages and changelog entries, follow [CONTRIBUTING.md](CONTRIBUTING.md).
+- For installation, tests, or releases, follow the corresponding section in [README.md](README.md). A `v*` tag push triggers publication; only push a release tag when requested.
