@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Install or update Synced Tabs from the latest GitHub release with one command.
 - Refresh the toolbar count every five minutes and check for late-arriving devices for 30 seconds while the popup is open.
 - Offer a manual refresh and Brave Sync guidance when no tabs arrive.
 - Show restore failures inline and notify about failed bulk restores even after the popup closes.
