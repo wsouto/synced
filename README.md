@@ -32,3 +32,7 @@ node test/background.test.js
 ```
 
 Open `test/popup.html` in Brave Origin. The title should read `PASS: popup checks`. The page uses simulated devices and restore failures, not your sync chain.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).

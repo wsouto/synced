@@ -7,17 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- Install or update Synced Tabs from the latest GitHub release with one command.
-- Refresh the toolbar count every five minutes and check for late-arriving devices for 30 seconds while the popup is open.
-- Offer a manual refresh and Brave Sync guidance when no tabs arrive.
-- Show restore failures inline and notify about failed bulk restores even after the popup closes.
+## [0.1.0] - 2026-12-24
 
-- Show the number of tabs available from synced devices on the toolbar badge.
-- Request the `tabs` permission so synced tab titles and URLs are available when Brave exposes them.
-- Show synced-tab favicons in the popup when the browser can retrieve them.
-- Brave Origin extension: toolbar popup listing the open tabs of synced devices, with open-single-tab and per-device "Open all" (restoring each synced window).
+### Added
+
+- List open tabs from synced devices in the Brave Origin toolbar popup. Open a single tab or restore all windows from a device.
+- Show tab titles, URLs, and favicons when Brave makes them available. Favicons come from Brave's built-in service rather than external icon URLs.
+- Show the synced tab count on the toolbar badge and refresh it every five minutes.
+- Check for late-arriving devices for up to 30 seconds while the popup is open. Offer manual refresh and Brave Sync guidance when no tabs appear.
+- Report failed restores in the popup and notify users about failed bulk restores even after the popup closes.
+- Install or update on Linux with one command using the release's `install.sh` asset, without cloning the repository or using a browser store.
 
 ### Fixed
-- Use only the browser's favicon service, without loading synced icon URLs directly.
-- Keep synced tabs visible when toolbar updates fail.
+
+- Keep synced tabs visible when the toolbar badge fails to update.
+
+[Unreleased]: https://github.com/wsouto/synced/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/wsouto/synced/releases/tag/v0.1.0
