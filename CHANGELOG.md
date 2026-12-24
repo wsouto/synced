@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Briefly rotate the toolbar icon when the synced tab list changes.
+
 ## [0.1.1] - 2026-12-24
 
 ### Changed

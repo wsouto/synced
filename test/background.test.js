@@ -16,7 +16,7 @@ function event() {
 
 // Loads the real service worker against a fake chrome API.
 function loadBackground(devices) {
-  const state = { devices, reads: 0, restored: [], notifications: [] };
+  const state = { devices, reads: 0, restored: [], notifications: [], icons: [], storage: {} };
   const chrome = {
     alarms: {
       create: async (name, options) => { state.alarm = { name, ...options }; },
@@ -33,10 +33,28 @@ function loadBackground(devices) {
     action: {
       setBadgeText: async ({ text }) => { state.badge = text; },
       setBadgeBackgroundColor: async () => {},
+      setIcon: async icon => { state.icons.push(icon); },
     },
+    storage: { session: {
+      get: async key => ({ [key]: state.storage[key] }),
+      set: async values => Object.assign(state.storage, values),
+    } },
     runtime: { onStartup: event(), onInstalled: event(), onMessage: event() },
   };
-  const context = vm.createContext({ chrome });
+  const context = vm.createContext({
+    chrome, console,
+    fetch: async () => ({ blob: async () => ({}) }),
+    createImageBitmap: async () => ({ close() {} }),
+    OffscreenCanvas: class {
+      getContext() {
+        return {
+          clearRect() {}, save() {}, translate() {}, rotate() {}, drawImage() {}, restore() {},
+          getImageData: () => ({}),
+        };
+      }
+    },
+    setTimeout: fn => { fn(); },
+  });
   context.importScripts = (...names) => {
     for (const name of names) vm.runInContext(srcFile(name), context);
   };
@@ -67,9 +85,30 @@ const tests = {
   },
   'popup counts update the badge without another session read': async () => {
     const { chrome, state } = loadBackground([]);
-    await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 7 });
+    await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 7, visible: [] });
     assert.equal(state.badge, '7');
     assert.equal(state.reads, 0);
+  },
+  'changed synced tabs rotate the icon, unchanged tabs do not': async () => {
+    const { chrome, state } = loadBackground(oneTab);
+    await chrome.runtime.onStartup.fire();
+    await chrome.alarms.onAlarm.fire(state.alarm);
+    assert.equal(state.icons.length, 0);
+    state.devices = [{ sessions: [{ tab: { sessionId: 't2' } }] }];
+    await chrome.alarms.onAlarm.fire(state.alarm);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(state.icons.filter(icon => icon.imageData).length, 12);
+    assert.ok(state.icons.at(-1).path);
+    await chrome.alarms.onAlarm.fire(state.alarm);
+    assert.equal(state.icons.filter(icon => icon.imageData).length, 12);
+  },
+  'popup changes also rotate the icon': async () => {
+    const { chrome, state } = loadBackground(oneTab);
+    await chrome.runtime.onStartup.fire();
+    await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 0, visible: [] });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(state.icons.filter(icon => icon.imageData).length, 12);
+    assert.equal(state.badge, '');
   },
   'bulk restore attempts every target and reports only failures': async () => {
     const { chrome, state } = loadBackground([]);

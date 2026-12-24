@@ -147,7 +147,7 @@ async function main() {
     if (snapshot !== previous) {
       root.replaceChildren(...visible.map(renderDevice));
       if (!count) root.append(emptyParagraph('No synced tabs yet. Checking for up to 30 seconds…'));
-      chrome.runtime.sendMessage({ type: 'updateBadge', count }).catch(console.error);
+      chrome.runtime.sendMessage({ type: 'updateBadge', count, visible }).catch(console.error);
       previous = snapshot;
     }
     if (Date.now() >= deadline) break;
