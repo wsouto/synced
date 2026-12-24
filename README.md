@@ -36,3 +36,10 @@ Open `test/popup.html` in Brave Origin. The title should read `PASS: popup check
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+
+## Releasing
+
+1. Set the new version in `src/manifest.json` and move the release notes from `Unreleased` in `CHANGELOG.md` to a dated heading, for example `## [0.1.1] - YYYY-MM-DD`. Update the comparison links.
+2. Commit those changes on `main`, then push `main` and a matching tag such as `v0.1.1`.
+
+The release workflow runs the tests, takes the notes from that changelog section, and publishes the draft only after attaching the installer pinned to the tag. Pushing `main` alone does not publish anything.

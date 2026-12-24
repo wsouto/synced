@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 (
   set -euo pipefail
-  version=0.1.0
+  version=${1:?Usage: bash install.sh VERSION}
+  if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    printf 'Expected a version in MAJOR.MINOR.PATCH form, got %s\n' "$version" >&2
+    exit 1
+  fi
   base="$HOME/.local/share"
   dest="$base/synced-tabs"
   marker="$dest/.synced-tabs-install"
