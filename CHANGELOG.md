@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-24
+
 ### Fixed
 
 - Prevent an older background refresh from triggering a second icon rotation after the popup shows newer tabs.
@@ -38,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Keep synced tabs visible when the toolbar badge fails to update.
 
-[Unreleased]: https://github.com/wsouto/synced/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/wsouto/synced/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/wsouto/synced/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/wsouto/synced/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/wsouto/synced/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/wsouto/synced/releases/tag/v0.1.0
