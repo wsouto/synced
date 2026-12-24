@@ -134,20 +134,13 @@ async function main() {
       else console.error(err);
       return;
     }
-    count = 0;
-    const visible = [];
-    for (const device of devices) {
-      const sessions = collectSessions(device);
-      if (!sessions.length) continue;
-      for (const session of sessions) count += session.tabs.length;
-      visible.push({ deviceName: device.deviceName, sessions });
-    }
+    const { visible, count: tabCount, snapshot } = prepareSnapshot(devices);
+    count = tabCount;
     // Keep focus, scroll position and restore errors when nothing changed.
-    const snapshot = JSON.stringify(visible);
     if (snapshot !== previous) {
       root.replaceChildren(...visible.map(renderDevice));
       if (!count) root.append(emptyParagraph('No synced tabs yet. Checking for up to 30 seconds…'));
-      chrome.runtime.sendMessage({ type: 'updateBadge', count, visible }).catch(console.error);
+      chrome.runtime.sendMessage({ type: 'updateBadge', count, snapshot }).catch(console.error);
       previous = snapshot;
     }
     if (Date.now() >= deadline) break;

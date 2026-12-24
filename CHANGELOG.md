@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Prevent an older background refresh from triggering a second icon rotation after the popup shows newer tabs.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

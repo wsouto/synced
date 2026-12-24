@@ -31,16 +31,16 @@ function displayTab(tab) {
   };
 }
 
-function countDeviceTabs(devices) {
+function prepareSnapshot(devices) {
+  const visible = [];
   let count = 0;
   for (const device of devices) {
-    for (const session of device.sessions ?? []) {
-      if (session.window) {
-        for (const tab of session.window.tabs ?? []) if (tab.sessionId) count++;
-      } else if (session.tab?.sessionId) count++;
-    }
+    const sessions = collectSessions(device);
+    if (!sessions.length) continue;
+    for (const session of sessions) count += session.tabs.length;
+    visible.push({ deviceName: device.deviceName, sessions });
   }
-  return count;
+  return { visible, count, snapshot: JSON.stringify(visible) };
 }
 
 function badgeText(count) {
@@ -48,5 +48,5 @@ function badgeText(count) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { collectSessions, countDeviceTabs, badgeText };
+  module.exports = { collectSessions, prepareSnapshot, badgeText };
 }

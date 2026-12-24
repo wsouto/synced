@@ -16,7 +16,10 @@ function event() {
 
 // Loads the real service worker against a fake chrome API.
 function loadBackground(devices) {
-  const state = { devices, reads: 0, restored: [], notifications: [], icons: [], storage: {} };
+  const state = {
+    devices, reads: 0, restored: [], notifications: [], icons: [], storage: {},
+    angles: [], closed: 0, errors: [],
+  };
   const chrome = {
     alarms: {
       create: async (name, options) => { state.alarm = { name, ...options }; },
@@ -42,13 +45,14 @@ function loadBackground(devices) {
     runtime: { onStartup: event(), onInstalled: event(), onMessage: event() },
   };
   const context = vm.createContext({
-    chrome, console,
+    chrome, console: { error: error => state.errors.push(error) },
     fetch: async () => ({ blob: async () => ({}) }),
-    createImageBitmap: async () => ({ close() {} }),
+    createImageBitmap: async () => ({ close() { state.closed++; } }),
     OffscreenCanvas: class {
       getContext() {
         return {
-          clearRect() {}, save() {}, translate() {}, rotate() {}, drawImage() {}, restore() {},
+          clearRect() {}, save() {}, translate() {}, drawImage() {}, restore() {},
+          rotate(angle) { state.angles.push(angle); },
           getImageData: () => ({}),
         };
       }
@@ -85,7 +89,7 @@ const tests = {
   },
   'popup counts update the badge without another session read': async () => {
     const { chrome, state } = loadBackground([]);
-    await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 7, visible: [] });
+    await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 7, snapshot: '[]' });
     assert.equal(state.badge, '7');
     assert.equal(state.reads, 0);
   },
@@ -98,6 +102,8 @@ const tests = {
     await chrome.alarms.onAlarm.fire(state.alarm);
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(state.icons.filter(icon => icon.imageData).length, 12);
+    assert.deepEqual(state.angles.map(angle => Math.round(angle * 180 / Math.PI)),
+      [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]);
     assert.ok(state.icons.at(-1).path);
     await chrome.alarms.onAlarm.fire(state.alarm);
     assert.equal(state.icons.filter(icon => icon.imageData).length, 12);
@@ -105,10 +111,56 @@ const tests = {
   'popup changes also rotate the icon': async () => {
     const { chrome, state } = loadBackground(oneTab);
     await chrome.runtime.onStartup.fire();
-    await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 0, visible: [] });
+    await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 0, snapshot: '[]' });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(state.icons.filter(icon => icon.imageData).length, 12);
     assert.equal(state.badge, '');
+  },
+  'a popup update wins over a delayed alarm read or badge write': async () => {
+    for (const delay of ['read', 'badge']) {
+      const { chrome, state } = loadBackground(oneTab);
+      await chrome.runtime.onStartup.fire();
+      let release;
+      const pending = new Promise(resolve => { release = resolve; });
+      if (delay === 'read') chrome.sessions.getDevices = () => pending;
+      else {
+        const write = chrome.action.setBadgeText;
+        chrome.action.setBadgeText = () => {
+          chrome.action.setBadgeText = write;
+          return pending;
+        };
+      }
+      const alarm = chrome.alarms.onAlarm.fire(state.alarm);
+      await new Promise(resolve => setImmediate(resolve));
+      await chrome.runtime.onMessage.fire({ type: 'updateBadge', count: 0, snapshot: '[]' });
+      release(oneTab);
+      await alarm;
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(state.storage.snapshot, '[]', delay);
+      assert.equal(state.badge, '', delay);
+    }
+  },
+  'a failed frame releases the bitmap, resets the icon and allows another spin': async () => {
+    const { chrome, state } = loadBackground(oneTab);
+    await chrome.runtime.onStartup.fire();
+    const setIcon = chrome.action.setIcon;
+    const failure = new Error('Frame rejected');
+    chrome.action.setIcon = async icon => {
+      if (icon.imageData && state.icons.length === 2) throw failure;
+      await setIcon(icon);
+    };
+    state.devices = [];
+    await chrome.alarms.onAlarm.fire(state.alarm);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(state.errors, [failure]);
+    assert.equal(state.closed, 1);
+    assert.ok(state.icons.at(-1).path);
+    state.devices = oneTab;
+    await chrome.alarms.onAlarm.fire(state.alarm);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(state.icons.slice(3).filter(icon => icon.imageData).length, 12);
+    assert.ok(state.icons.at(-1).path);
+    assert.equal(state.closed, 2);
   },
   'bulk restore attempts every target and reports only failures': async () => {
     const { chrome, state } = loadBackground([]);

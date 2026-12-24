@@ -1,13 +1,15 @@
 importScripts('sessions.js');
 
 let snapshotQueue = Promise.resolve();
+let refreshVersion = 0;
 let spinning = false;
 
 async function spinIcon() {
   if (spinning) return;
   spinning = true;
+  let image;
   try {
-    const image = await createImageBitmap(await (await fetch('icons/icon128.png')).blob());
+    image = await createImageBitmap(await (await fetch('icons/icon128.png')).blob());
     const canvas = new OffscreenCanvas(128, 128);
     const context = canvas.getContext('2d');
     for (let frame = 0; frame < 12; frame++) {
@@ -20,9 +22,9 @@ async function spinIcon() {
       await chrome.action.setIcon({ imageData: { 128: context.getImageData(0, 0, 128, 128) } });
       await new Promise(resolve => setTimeout(resolve, 50));
     }
-    image.close();
   } finally {
     try {
+      image?.close();
       await chrome.action.setIcon({ path: { 16: 'icons/icon16.png', 48: 'icons/icon48.png', 128: 'icons/icon128.png' } });
     } finally {
       spinning = false;
@@ -30,9 +32,8 @@ async function spinIcon() {
   }
 }
 
-function recordSnapshot(visible) {
+function recordSnapshot(snapshot) {
   snapshotQueue = snapshotQueue.catch(console.error).then(async () => {
-    const snapshot = JSON.stringify(visible);
     const previous = (await chrome.storage.session.get('snapshot')).snapshot;
     if (snapshot === previous) return;
     await chrome.storage.session.set({ snapshot });
@@ -41,17 +42,18 @@ function recordSnapshot(visible) {
   return snapshotQueue;
 }
 
-function setBadge(count) {
-  return chrome.action.setBadgeText({ text: badgeText(count) });
+function updateBadge({ count, snapshot }) {
+  return Promise.all([
+    recordSnapshot(snapshot),
+    chrome.action.setBadgeText({ text: badgeText(count) }).catch(console.error),
+  ]);
 }
 
 async function refreshBadge() {
+  const version = ++refreshVersion;
   const devices = await chrome.sessions.getDevices();
-  await setBadge(countDeviceTabs(devices)).catch(console.error);
-  const visible = devices.map(device => ({
-    deviceName: device.deviceName, sessions: collectSessions(device),
-  })).filter(device => device.sessions.length);
-  await recordSnapshot(visible);
+  // A newer alarm or popup update supersedes this read.
+  if (version === refreshVersion) await updateBadge(prepareSnapshot(devices));
 }
 
 function start() {
@@ -79,8 +81,8 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
 });
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message.type === 'updateBadge') {
-    setBadge(message.count).catch(console.error);
-    recordSnapshot(message.visible).catch(console.error);
+    refreshVersion++;
+    updateBadge(message).catch(console.error);
   }
   if (message.type === 'restoreAll') {
     restoreAll(message.ids).then(respond, error => respond(error.message));

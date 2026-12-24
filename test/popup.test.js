@@ -1,6 +1,6 @@
 // Run: node test/popup.test.js
 const assert = require('node:assert/strict');
-const { collectSessions, countDeviceTabs, badgeText } = require('../src/sessions.js');
+const { collectSessions, prepareSnapshot, badgeText } = require('../src/sessions.js');
 const { restoreTargets } = require('../src/popup.js');
 
 let failures = 0;
@@ -95,7 +95,8 @@ check('window without sessionId still contributes its tabs', () => {
 });
 
 check('empty devices report no tabs', () => {
-  assert.equal(countDeviceTabs([{}, { sessions: [] }, { sessions: [{ window: { tabs: [] } }] }]), 0);
+  assert.deepEqual(prepareSnapshot([{}, { sessions: [] }, { sessions: [{ window: { tabs: [] } }] }]),
+    { visible: [], count: 0, snapshot: '[]' });
   assert.deepEqual(restoreTargets(collectSessions({ sessions: [
     { window: { sessionId: 'hidden', tabs: [{}] } }, { tab: { sessionId: 'visible' } },
   ] })), ['visible']);
@@ -106,8 +107,11 @@ check('counts tabs across devices and formats the toolbar badge', () => {
     { sessions: [{ tab: { sessionId: 'a' } }, { tab: { sessionId: 'b' } }] },
     { sessions: [{ window: { tabs: [{ sessionId: 'c' }, {}] } }] },
   ];
-  assert.equal(countDeviceTabs(devices), 3);
-  assert.equal(badgeText(countDeviceTabs(devices)), '3');
+  const { count, snapshot } = prepareSnapshot(devices);
+  assert.equal(count, 3);
+  assert.deepEqual(JSON.parse(snapshot).flatMap(device =>
+    device.sessions.flatMap(session => session.tabs.map(tab => tab.sessionId))), ['a', 'b', 'c']);
+  assert.equal(badgeText(count), '3');
   assert.equal(badgeText(0), '');
   assert.equal(badgeText(99), '99');
   assert.equal(badgeText(100), '99+');

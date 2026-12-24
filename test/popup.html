@@ -19,6 +19,7 @@
     getURL: path => new URL('..' + path, location.href).href,
     sendMessage: async message => {
       if (message.type === 'restoreAll') return 'Could not restore 1 of 1 synced sessions.';
+      check(message.snapshot === prepareSnapshot(synced).snapshot, 'Incorrect popup snapshot');
       counts.push(message.count);
       throw new Error('Badge unavailable');
     },
